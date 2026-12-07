@@ -23,6 +23,7 @@ public class Order {
 
     @ElementCollection
     @CollectionTable(name = "order_items", joinColumns = @JoinColumn(name = "order_id"))
+    @OrderColumn(name = "item_index")
     private List<OrderItem> items = new ArrayList<>();
 
     @Column(length = 50)

@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Date;
 
 @Service
@@ -17,8 +19,27 @@ public class JwtService {
 
     public JwtService(@Value("${app.jwt.secret}") String secret,
                       @Value("${app.jwt.expiration-ms}") long expirationMs) {
-        this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+        this.key = buildKey(secret);
         this.expirationMs = expirationMs;
+    }
+
+    private SecretKey buildKey(String secret) {
+        String clean = secret != null ? secret.trim() : "";
+        try {
+            byte[] decoded = Decoders.BASE64.decode(clean);
+            if (decoded.length >= 32) {
+                return Keys.hmacShaKeyFor(decoded);
+            }
+        } catch (Exception ignored) {
+            // Fall back to SHA-256 derivation for non-Base64 passphrases
+        }
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256")
+                    .digest(clean.getBytes(StandardCharsets.UTF_8));
+            return Keys.hmacShaKeyFor(hash);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to initialize JWT signing key", e);
+        }
     }
 
     public String generateToken(String email) {
