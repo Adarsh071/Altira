@@ -1,6 +1,7 @@
 package com.altira.backend.security;
 
 import com.altira.backend.model.Order;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,6 +10,12 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 @Service
@@ -17,6 +24,8 @@ public class EmailService {
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
 
     private final JavaMailSender mailSender;
+    private final ObjectMapper mapper = new ObjectMapper();
+    private final HttpClient http = HttpClient.newHttpClient();
 
     @Value("${spring.mail.username:}")
     private String fromEmail;
@@ -24,14 +33,20 @@ public class EmailService {
     @Value("${spring.mail.password:}")
     private String mailPassword;
 
+    @Value("${brevo.api-key:}")
+    private String brevoApiKey;
+
     public EmailService(@Autowired(required = false) JavaMailSender mailSender) {
         this.mailSender = mailSender;
     }
 
     public boolean isConfigured() {
-        return mailSender != null
+        boolean hasBrevo = brevoApiKey != null && !brevoApiKey.isBlank()
+                && fromEmail != null && !fromEmail.isBlank();
+        boolean hasSmtp = mailSender != null
                 && fromEmail != null && !fromEmail.isBlank()
                 && mailPassword != null && !mailPassword.isBlank();
+        return hasBrevo || hasSmtp;
     }
 
     public void sendOtpEmail(String toEmail, String otp, String purpose) {
@@ -146,22 +161,47 @@ public class EmailService {
             try {
                 sendMail(toEmail, subject, body);
             } catch (Exception e) {
-                log.warn("Failed to send async email to {}: {}", toEmail, e.getMessage());
+                log.error("Failed to send async email to {}: {}", toEmail, e.getMessage(), e);
             }
         });
     }
 
-    private void sendMail(String toEmail, String subject, String body) {
-        if (!isConfigured()) {
-            log.warn("SMTP not configured. Simulated email to {} | Subject: {}", toEmail, subject);
+    private void sendMail(String toEmail, String subject, String body) throws Exception {
+        String cleanBrevo = brevoApiKey != null ? brevoApiKey.trim() : "";
+        String cleanFrom = fromEmail != null ? fromEmail.trim() : "";
+
+        // Prefer Brevo HTTPS API on cloud hosts like Render where SMTP ports (587/465) are blocked
+        if (!cleanBrevo.isEmpty() && !cleanFrom.isEmpty()) {
+            String json = mapper.writeValueAsString(Map.of(
+                    "sender", Map.of("name", "Altira Fragrances", "email", cleanFrom),
+                    "to", List.of(Map.of("email", toEmail)),
+                    "subject", subject,
+                    "textContent", body
+            ));
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.brevo.com/v3/smtp/email"))
+                    .header("api-key", cleanBrevo)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json))
+                    .build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IllegalStateException("Brevo API error (" + response.statusCode() + "): " + response.body());
+            }
+            log.info("Email sent via Brevo API to {} | Subject: {}", toEmail, subject);
+            return;
+        }
+
+        if (mailSender == null || cleanFrom.isEmpty() || mailPassword == null || mailPassword.isBlank()) {
+            log.warn("Email not configured. Simulated email to {} | Subject: {}", toEmail, subject);
             return;
         }
         SimpleMailMessage msg = new SimpleMailMessage();
-        msg.setFrom(fromEmail);
+        msg.setFrom(cleanFrom);
         msg.setTo(toEmail);
         msg.setSubject(subject);
         msg.setText(body);
         mailSender.send(msg);
-        log.info("Email sent to {} | Subject: {}", toEmail, subject);
+        log.info("Email sent via SMTP to {} | Subject: {}", toEmail, subject);
     }
 }
