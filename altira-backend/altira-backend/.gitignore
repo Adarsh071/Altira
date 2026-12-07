@@ -1,0 +1,6 @@
+target/
+.idea/
+*.iml
+.vscode/
+# GitHub par daalte waqt password/secret leak na ho, isliye ye file ignore ki hai
+src/main/resources/application.properties
