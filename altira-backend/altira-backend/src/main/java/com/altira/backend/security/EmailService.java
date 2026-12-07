@@ -14,6 +14,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -166,8 +168,20 @@ public class EmailService {
         });
     }
 
+    private String resolveBrevoKey() {
+        String raw = brevoApiKey != null ? brevoApiKey.trim() : "";
+        if (raw.startsWith("eyJ")) {
+            try {
+                String json = new String(Base64.getDecoder().decode(raw), StandardCharsets.UTF_8);
+                String extracted = mapper.readTree(json).path("api_key").asText("");
+                if (!extracted.isBlank()) return extracted.trim();
+            } catch (Exception ignored) {}
+        }
+        return raw;
+    }
+
     private void sendMail(String toEmail, String subject, String body) throws Exception {
-        String cleanBrevo = brevoApiKey != null ? brevoApiKey.trim() : "";
+        String cleanBrevo = resolveBrevoKey();
         String cleanFrom = fromEmail != null ? fromEmail.trim() : "";
 
         // Prefer Brevo HTTPS API on cloud hosts like Render where SMTP ports (587/465) are blocked
