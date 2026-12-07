@@ -47,7 +47,7 @@ public class EmailService {
                 Altira Fragrances
                 """.formatted(purpose, otp);
 
-        sendMail(toEmail, subject, body);
+        sendMailAsync(toEmail, subject, body);
     }
 
     public void sendWelcomeEmail(String toEmail, String firstName) {
@@ -63,7 +63,7 @@ public class EmailService {
                 Team Altira
                 """.formatted(firstName != null && !firstName.isBlank() ? firstName : "there");
 
-        sendMail(toEmail, subject, body);
+        sendMailAsync(toEmail, subject, body);
     }
 
     public void sendOrderConfirmationEmail(String toEmail, String customerName, Order order) {
