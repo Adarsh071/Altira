@@ -29,7 +29,7 @@ export default function CartPage() {
       items
         .map((i) => ({ ...i, product: products.find((p) => p.id === i.id) }))
         .filter((l) => l.product),
-    [items]
+    [items, products]
   );
 
   const subtotal = lines.reduce((s, l) => s + l.product.price * l.qty, 0);

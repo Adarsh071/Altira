@@ -109,24 +109,19 @@ export default function Navbar() {
           />
         </form>
         <div className="ml-auto flex items-center gap-4">
-          <button
+          <Link
+            to="/cart"
             aria-label="Cart"
             className="relative transition-transform duration-200 hover:scale-110"
           >
-            <Link
-              to="/cart"
-              aria-label="Cart"
-              className="relative transition-transform duration-200 hover:scale-110"
+            <ShoppingCart size={22} />
+            <span
+              key={count}
+              className="absolute -right-2 -top-2 flex h-[14px] min-w-[14px] animate-pop items-center justify-center rounded-full bg-black px-1 text-[9px] font-semibold text-white"
             >
-              <ShoppingCart size={22} />
-              <span
-                key={count}
-                className="absolute -right-2 -top-2 flex h-[14px] min-w-[14px] animate-pop items-center justify-center rounded-full bg-black px-1 text-[9px] font-semibold text-white"
-              >
-                {count}
-              </span>
-            </Link>
-          </button>
+              {count}
+            </span>
+          </Link>
           {isAuthenticated ? (
             <Link
               to="/account"
