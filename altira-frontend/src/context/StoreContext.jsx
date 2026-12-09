@@ -10,23 +10,31 @@ import {
 const StoreContext = createContext(null);
 
 function mapBackendProduct(p) {
+  const isGift = p.category === 'gift-sets';
   return {
     id: p.id,
     name: p.name,
-    type: p.type || 'Eau de Parfum',
+    type: p.type || (isGift ? 'Gift Set' : 'Eau de Parfum'),
     size: p.size || '100ml',
     price: p.discountPrice ?? p.price,
     originalPrice: p.discountPrice ? p.price : null,
     category: p.category,
-    variant: p.variant || 'black-square',
+    variant: p.variant || (isGift ? 'gift' : 'black-square'),
     imageUrl: p.imageUrl || null,
     description: p.description || '',
-    notes: {
-      Top: p.notesTop || 'Bergamot, Citrus',
-      Heart: p.notesHeart || 'Jasmine, Woods',
-      Base: p.notesBase || 'Amber, Musk',
-    },
-    details: { Longevity: '8–10 hours', Sillage: 'Moderate to strong', 'Best for': 'All-day' },
+    notes: isGift
+      ? {
+          Includes: p.notesTop || 'Curated Altira fragrances',
+          Packaging: p.notesHeart || 'Luxury gift box',
+        }
+      : {
+          Top: p.notesTop || 'Bergamot, Citrus',
+          Heart: p.notesHeart || 'Jasmine, Woods',
+          Base: p.notesBase || 'Amber, Musk',
+        },
+    details: isGift
+      ? { 'Best for': p.notesBase || 'Gifting', Delivery: 'Gift-wrapped', Returns: '7 days' }
+      : { Longevity: '8–10 hours', Sillage: 'Moderate to strong', 'Best for': 'All-day' },
     stock: p.stock ?? 0,
     status: p.status || 'ACTIVE',
     featured: Boolean(p.featured),
@@ -76,7 +84,13 @@ export function StoreProvider({ children }) {
       apiFetch('/coupons').catch(() => null),
     ]).then(([prods, cfg, dbCoupons]) => {
       if (Array.isArray(prods) && prods.length > 0) {
-        setProducts(prods.map(mapBackendProduct));
+        const mapped = prods.map(mapBackendProduct);
+        const byId = new Map(mapped.map((p) => [p.id, p]));
+        const merged = [
+          ...mapped,
+          ...fallbackProducts.filter((fp) => !byId.has(fp.id)),
+        ];
+        setProducts(merged);
       }
       if (cfg) {
         setSiteConfig((prev) => ({ ...prev, ...cfg }));

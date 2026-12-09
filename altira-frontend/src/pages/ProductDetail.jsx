@@ -12,10 +12,11 @@ export default function ProductDetail() {
   const { id } = useParams();
   const { products } = useStore();
   const product = products.find((p) => p.id === id);
-  const { addToCart } = useCart();
+  const { items, addToCart, setQty: setCartQty, MAX_QTY } = useCart();
   const { isWishlisted, toggleWishlist } = useWishlist();
   const [qty, setQty] = useState(1);
   const liked = product ? isWishlisted(product.id) : false;
+  const inCartQty = product ? (items.find((i) => i.id === product.id)?.qty ?? 0) : 0;
 
   useEffect(() => {
     setQty(1);
@@ -99,17 +100,48 @@ export default function ProductDetail() {
           </dl>
 
           <div className="mt-8 flex items-center gap-4">
-            <div className="flex h-[44px] items-center rounded-[4px] border border-neutral-300">
-              <button onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Decrease quantity" className="px-3.5"><Minus size={14} /></button>
-              <span className="w-8 text-center text-[14px] font-medium">{qty}</span>
-              <button onClick={() => setQty((q) => q + 1)} aria-label="Increase quantity" className="px-3.5"><Plus size={14} /></button>
-            </div>
-            <button
-              onClick={() => addToCart(product.id, qty)}
-              className="h-[44px] flex-1 rounded-[4px] bg-black text-[14px] font-medium text-white transition-all duration-300 hover:bg-neutral-800 active:scale-95 md:max-w-[260px]"
-            >
-              Add to Cart
-            </button>
+            {inCartQty === 0 ? (
+              <>
+                <div className="flex h-[44px] items-center rounded-[4px] border border-neutral-300">
+                  <button onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Decrease quantity" className="px-3.5"><Minus size={14} /></button>
+                  <span className="w-8 text-center text-[14px] font-medium">{qty}</span>
+                  <button onClick={() => setQty((q) => Math.min(MAX_QTY, q + 1))} aria-label="Increase quantity" className="px-3.5"><Plus size={14} /></button>
+                </div>
+                <button
+                  onClick={() => addToCart(product.id, qty)}
+                  className="h-[44px] flex-1 rounded-[4px] bg-black text-[14px] font-medium text-white transition-all duration-300 hover:bg-neutral-800 active:scale-95 md:max-w-[260px]"
+                >
+                  Add to Cart
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="flex h-[44px] items-center rounded-[4px] border border-black bg-white">
+                  <button
+                    onClick={() => setCartQty(product.id, inCartQty - 1)}
+                    aria-label={`Decrease quantity of ${product.name}`}
+                    className="px-3.5"
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <span className="w-8 text-center text-[14px] font-semibold">{inCartQty}</span>
+                  <button
+                    onClick={() => setCartQty(product.id, inCartQty + 1)}
+                    disabled={inCartQty >= MAX_QTY}
+                    aria-label={`Increase quantity of ${product.name}`}
+                    className="px-3.5 disabled:opacity-30"
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
+                <Link
+                  to="/cart"
+                  className="flex h-[44px] flex-1 items-center justify-center rounded-[4px] bg-black text-[14px] font-medium text-white transition-all duration-300 hover:bg-neutral-800 active:scale-95 md:max-w-[260px]"
+                >
+                  Go to Cart
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </div>
